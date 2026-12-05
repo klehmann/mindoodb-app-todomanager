@@ -62,6 +62,124 @@
       }
     }
   ],
+  "activity": {
+    "subjects": [
+      {
+        "id": "todo",
+        "databases": [
+          "todomanager"
+        ],
+        "match": {
+          "completed": [
+            true,
+            false
+          ]
+        },
+        "kind": {
+          "en": "Task",
+          "de": "Aufgabe",
+          "es": "Tarea",
+          "fr": "Tâche",
+          "it": "Attività",
+          "nb": "Oppgave",
+          "nl": "Taak",
+          "pl": "Zadanie"
+        },
+        "icon": "check",
+        "fields": [
+          "subject",
+          "assignedTo",
+          "completed"
+        ],
+        "report": [
+          "create",
+          "edit",
+          "delete",
+          "restore"
+        ],
+        "events": [
+          {
+            "id": "done",
+            "when": {
+              "field": "completed",
+              "from": false,
+              "to": true
+            },
+            "render": {
+              "en": "{actor} completed **{subject}**",
+              "de": "{actor} hat **{subject}** erledigt",
+              "es": "{actor} completó **{subject}**",
+              "fr": "{actor} a terminé **{subject}**",
+              "it": "{actor} ha completato **{subject}**",
+              "nb": "{actor} fullførte **{subject}**",
+              "nl": "{actor} heeft **{subject}** afgerond",
+              "pl": "{actor} ukończył(a) **{subject}**"
+            }
+          },
+          {
+            "id": "reopened",
+            "when": {
+              "field": "completed",
+              "from": true,
+              "to": false
+            },
+            "render": {
+              "en": "{actor} reopened **{subject}**",
+              "de": "{actor} hat **{subject}** wieder geöffnet",
+              "es": "{actor} reabrió **{subject}**",
+              "fr": "{actor} a rouvert **{subject}**",
+              "it": "{actor} ha riaperto **{subject}**",
+              "nb": "{actor} åpnet **{subject}** igjen",
+              "nl": "{actor} heeft **{subject}** heropend",
+              "pl": "{actor} ponownie otworzył(a) **{subject}**"
+            }
+          }
+        ],
+        "render": {
+          "create": {
+            "en": "{actor} added the task **{subject}**",
+            "de": "{actor} hat die Aufgabe **{subject}** angelegt",
+            "es": "{actor} añadió la tarea **{subject}**",
+            "fr": "{actor} a ajouté la tâche **{subject}**",
+            "it": "{actor} ha aggiunto l’attività **{subject}**",
+            "nb": "{actor} la til oppgaven **{subject}**",
+            "nl": "{actor} heeft de taak **{subject}** toegevoegd",
+            "pl": "{actor} dodał(a) zadanie **{subject}**"
+          },
+          "edit": {
+            "en": "{actor} updated the task **{subject}**",
+            "de": "{actor} hat die Aufgabe **{subject}** bearbeitet",
+            "es": "{actor} actualizó la tarea **{subject}**",
+            "fr": "{actor} a modifié la tâche **{subject}**",
+            "it": "{actor} ha aggiornato l’attività **{subject}**",
+            "nb": "{actor} oppdaterte oppgaven **{subject}**",
+            "nl": "{actor} heeft de taak **{subject}** bijgewerkt",
+            "pl": "{actor} zaktualizował(a) zadanie **{subject}**"
+          },
+          "delete": {
+            "en": "{actor} deleted the task **{subject}**",
+            "de": "{actor} hat die Aufgabe **{subject}** gelöscht",
+            "es": "{actor} eliminó la tarea **{subject}**",
+            "fr": "{actor} a supprimé la tâche **{subject}**",
+            "it": "{actor} ha eliminato l’attività **{subject}**",
+            "nb": "{actor} slettet oppgaven **{subject}**",
+            "nl": "{actor} heeft de taak **{subject}** verwijderd",
+            "pl": "{actor} usunął/usunęła zadanie **{subject}**"
+          }
+        },
+        "digest": {
+          "en": "{n} tasks updated",
+          "de": "{n} Aufgaben bearbeitet",
+          "es": "{n} tareas actualizadas",
+          "fr": "{n} tâches modifiées",
+          "it": "{n} attività aggiornate",
+          "nb": "{n} oppgaver oppdatert",
+          "nl": "{n} taken bijgewerkt",
+          "pl": "Zaktualizowane zadania: {n}"
+        }
+      }
+    ]
+  },
   "listing": {
     "shareImage": "listing/share.png",
     "summary": {

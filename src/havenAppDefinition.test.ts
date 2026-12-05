@@ -8,8 +8,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { validateMindooDBAppDefinition } from "mindoodb-app-sdk";
+import { validateMindooDBAppActivitySpec, validateMindooDBAppDefinition } from "mindoodb-app-sdk";
 import { describe, expect, it } from "vitest";
+
+import { toStoredTodoFields } from "@/features/todos/composables/todoStoredValues";
+import { EMPTY_TODO_DRAFT } from "@/features/todos/composables/todoTypes";
 
 // Resolved from the project root rather than `import.meta.url`: the jsdom environment
 // does not give this module a `file:` URL.
@@ -39,4 +42,33 @@ describe("haven-app.json", () => {
       expect(existsSync(resolve(publicDir, file)), file).toBe(true);
     }
   });
+
+  // The change feed evaluates these rules against the summary fields of a todo;
+  // a renamed field would silently drop the todos from every feed.
+  describe("activity (change feed)", () => {
+    const { activity, errors } = validateMindooDBAppActivitySpec((raw as { activity?: unknown }).activity);
+
+    it("is valid and speaks every listing language", () => {
+      expect(errors).toEqual([]);
+      for (const subject of activity?.subjects ?? []) {
+        for (const template of [subject.kind, ...Object.values(subject.render ?? {}), ...(subject.events ?? []).map((event) => event.render)]) {
+          expect(Object.keys(template ?? {}).sort(), subject.id).toEqual(["de", "en", "es", "fr", "it", "nb", "nl", "pl"]);
+        }
+      }
+    });
+
+    it("finds a todo as the app stores it, open or completed", () => {
+      const [todo] = activity?.subjects ?? [];
+      for (const completed of [false, true]) {
+        const stored = toStoredTodoFields({ ...EMPTY_TODO_DRAFT, subject: "Angebot schreiben", completed });
+        for (const [field, expected] of Object.entries(todo!.match)) {
+          expect(expected, field).toContain(stored[field]);
+        }
+        for (const field of [...(todo!.fields ?? []), ...(todo!.events ?? []).map((event) => event.when.field)]) {
+          expect(stored, field).toHaveProperty(field);
+        }
+      }
+    });
+  });
 });
+
