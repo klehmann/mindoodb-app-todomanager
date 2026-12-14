@@ -30,6 +30,7 @@ import {
   type TodoDraft,
   type TodoFilterMode,
   type TodoItem,
+  type TodoOrigin,
   type TodoQuadrant,
   type TodoSnapshot,
   type TodoSortMode,
@@ -104,6 +105,26 @@ function todoMatchesQueryLocally(todo: TodoItem, query: string) {
 
 const DRAG_START_DISTANCE = 10;
 
+/**
+ * Content another app or the share sheet handed over, waiting in the "New todo"
+ * dialog: the sender's name for the dialog, files to attach once the todo
+ * exists, and the document it came from.
+ */
+export interface IncomingTodoPending {
+  fromLabel: string | null;
+  files: File[];
+  origin: TodoOrigin | null;
+}
+
+/** What became of an incoming todo once the person pressed Create. */
+export interface IncomingTodoCreated {
+  databaseId: string;
+  id: string;
+  subject: string;
+  /** Files that could not be attached. */
+  failedFiles: number;
+}
+
 export interface UseTodosOptions {
   selectedDatabaseIds: Ref<string[]>;
   databases: Ref<MindooDBAppDatabaseInfo[]>;
@@ -150,6 +171,10 @@ export function useTodos(options: UseTodosOptions) {
   const dialogAttachments = ref<MindooDBAppAttachmentInfo[]>([]);
   const attachmentUploadInputKey = ref(0);
   const draft = ref<TodoDraft>({ ...EMPTY_TODO_DRAFT });
+  /** Incoming content the open "New todo" dialog was prefilled with, or null. */
+  const incomingTodo = shallowRef<IncomingTodoPending | null>(null);
+  /** Settles the delivery that waits for the person to create the todo or cancel. */
+  let settleIncoming: ((created: IncomingTodoCreated | null) => void) | null = null;
   const searchQuery = ref("");
   const filterMode = ref<TodoFilterMode>("open");
   const sortMode = ref<TodoSortMode>("updated-desc");
@@ -634,6 +659,52 @@ export function useTodos(options: UseTodosOptions) {
     draftDatabaseId.value = null;
     dialogAttachments.value = [];
   }
+
+  function finishIncoming(created: IncomingTodoCreated | null) {
+    const settle = settleIncoming;
+    settleIncoming = null;
+    incomingTodo.value = null;
+    settle?.(created);
+  }
+
+  /**
+   * Opens the "New todo" dialog prefilled with incoming content. Resolves with
+   * the created todo when the person presses Create, or null when they close
+   * the dialog. Null right away when creating is not possible.
+   */
+  function startIncomingTodo(
+    prefill: { subject: string; description: string } & IncomingTodoPending,
+  ): Promise<IncomingTodoCreated | null> {
+    finishIncoming(null);
+    if (!canCreateAny.value) {
+      return Promise.resolve(null);
+    }
+    startCreateTodo();
+    draft.value = {
+      ...draft.value,
+      subject: prefill.subject,
+      description: prefill.description,
+    };
+    incomingTodo.value = {
+      fromLabel: prefill.fromLabel,
+      files: [...prefill.files],
+      origin: prefill.origin,
+    };
+    return new Promise((resolve) => {
+      settleIncoming = resolve;
+    });
+  }
+
+  // Closing the dialog without creating the todo declines the incoming content.
+  watch(
+    dialogVisible,
+    (visible) => {
+      if (!visible && settleIncoming) {
+        finishIncoming(null);
+      }
+    },
+    { flush: "sync" },
+  );
 
   function setDraft<K extends keyof TodoDraft>(key: K, value: TodoDraft[K]) {
     draft.value = {
@@ -1258,14 +1329,40 @@ export function useTodos(options: UseTodosOptions) {
           throw new Error(t("noTargetDatabase"));
         }
 
+        const incoming = incomingTodo.value;
+        const origin = incoming?.origin;
         const { created } = await createTodos(
-          [{ databaseId: targetDatabaseId, fields: { ...draft.value, subject: nextSubject } }],
+          [{
+            databaseId: targetDatabaseId,
+            fields: {
+              ...draft.value,
+              subject: nextSubject,
+              ...(origin
+                ? { originApp: origin.app, originId: origin.id, originLabel: origin.label ?? null }
+                : {}),
+            },
+          }],
           `Create "${nextSubject}"`,
         );
-        setSelectedTodoIds(
-          created.map((entry) => buildTodoSelectionKey(entry.databaseId, entry.id)),
-        );
+        const createdKeys = created.map((entry) => buildTodoSelectionKey(entry.databaseId, entry.id));
+        setSelectedTodoIds(createdKeys);
+        // Files that came with incoming content are attached the way "Upload" does it.
+        let failedFiles = 0;
+        if (incoming?.files.length && createdKeys[0]) {
+          try {
+            if (!canManageTodoAttachments(createdKeys[0])) {
+              throw new Error(t("attachmentsNotAllowed"));
+            }
+            await uploadTodoAttachments(createdKeys[0], incoming.files);
+          } catch {
+            failedFiles = incoming.files.length;
+          }
+          options.busyAction.value = "Creating todo";
+        }
         options.setSuccess(t("created", { subject: nextSubject }));
+        if (incoming && created[0]) {
+          finishIncoming({ ...created[0], subject: nextSubject, failedFiles });
+        }
       } else {
         const current =
           todos.value.find(
@@ -1486,6 +1583,8 @@ export function useTodos(options: UseTodosOptions) {
     isSelected,
     selectTodo,
     startCreateTodo,
+    startIncomingTodo,
+    incomingTodo,
     openTodo,
     closeDialog,
     setDraft,

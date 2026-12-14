@@ -11,7 +11,7 @@ import Tabs from "primevue/tabs";
 
 import { useTodoManagerApp } from "@/app/useTodoManagerApp";
 import { TODO_QUADRANTS } from "@/features/todos/composables/todoTypes";
-import { quadrantLabels, t, type MessageKey } from "@/lib/i18n";
+import { quadrantLabels, t, tn, type MessageKey } from "@/lib/i18n";
 
 const props = defineProps<{
   app: ReturnType<typeof useTodoManagerApp>;
@@ -199,6 +199,35 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
     :style="{ width: '44rem', maxWidth: '96vw' }"
   >
     <div class="dialog-shell">
+      <section
+        v-if="props.app.incomingTodo?.value && props.app.dialogMode.value === 'create'"
+        class="dialog-incoming"
+        data-testid="incoming-banner"
+      >
+        <p class="dialog-incoming__source">
+          <i class="pi pi-inbox" aria-hidden="true" />
+          <span>{{
+            props.app.incomingTodo.value.fromLabel
+              ? t("incomingFrom", { app: props.app.incomingTodo.value.fromLabel })
+              : t("incomingShared")
+          }}</span>
+        </p>
+        <template v-if="props.app.incomingTodo.value.files.length">
+          <p class="dialog-incoming__files-label">
+            {{ tn("incomingFilesPending", props.app.incomingTodo.value.files.length) }}
+          </p>
+          <ul class="dialog-incoming__files">
+            <li
+              v-for="(file, index) in props.app.incomingTodo.value.files"
+              :key="`${index}-${file.name}`"
+            >
+              <i class="pi pi-paperclip" aria-hidden="true" />
+              <span class="dialog-incoming__file-name">{{ file.name }}</span>
+              <span class="dialog-incoming__file-size">{{ props.app.formatAttachmentSize(file.size) }}</span>
+            </li>
+          </ul>
+        </template>
+      </section>
       <Tabs v-model:value="activeTab" class="dialog-tabs">
         <TabList>
           <Tab value="general">{{ t("tabGeneral") }}</Tab>
@@ -703,6 +732,58 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
 .dialog-shell {
   display: grid;
   gap: 1rem;
+}
+
+.dialog-incoming {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, rgb(var(--primary-rgb)) 35%, transparent);
+  background: color-mix(in srgb, rgb(var(--primary-rgb)) 10%, transparent);
+}
+
+.dialog-incoming p {
+  margin: 0;
+}
+
+.dialog-incoming__source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.dialog-incoming__files-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dialog-incoming__files {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog-incoming__files li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.dialog-incoming__file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog-incoming__file-size {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .dialog-tabs {
