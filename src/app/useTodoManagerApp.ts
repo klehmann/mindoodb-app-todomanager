@@ -6,6 +6,8 @@ import {
   type MindooDBAppDatabase,
   type MindooDBAppDatabaseInfo,
   type MindooDBAppHostTheme,
+  type MindooDBAppIncomingContent,
+  type MindooDBAppIncomingResult,
   type MindooDBAppLaunchContext,
   type MindooDBAppSession,
   type MindooDBAppUiPreferences,
@@ -16,7 +18,12 @@ import { useTodoAgentTools } from "@/features/agent/useTodoAgentTools";
 import { usePeriodicSync } from "@/features/sync/composables/usePeriodicSync";
 import { useTodos } from "@/features/todos/composables/useTodos";
 import { buildTodoSelectionKey, type TodoQuadrant, type TodoSyncMode } from "@/features/todos/composables/todoTypes";
-import { formatDateTime, setLocale, t } from "@/lib/i18n";
+import {
+  INCOMING_FILES_ACCEPT_ID,
+  INCOMING_TEXT_ACCEPT_ID,
+  incomingTodoPrefill,
+} from "@/features/incoming/incomingTodo";
+import { formatDateTime, setLocale, t, tn } from "@/lib/i18n";
 import { applyAppTheme, normalizeAppTheme } from "@/lib/theme";
 
 
@@ -51,6 +58,7 @@ export function useTodoManagerApp() {
   let stopThemeSync: (() => void) | null = null;
 
   let stopActions: (() => void) | null = null;
+  let stopIncoming: (() => void) | null = null;
   let stopViewportSync: (() => void) | null = null;
   let stopUiPreferencesSync: (() => void) | null = null;
   let stopLocaleSync: (() => void) | null = null;
@@ -160,9 +168,63 @@ export function useTodoManagerApp() {
     }
   }
 
+  /**
+   * "Send to app" and the share sheet (`accepts` in haven-app.json): the content
+   * opens the "New todo" dialog prefilled, so the person picks quadrant, due date
+   * and database as usual. The delivery waits until they press Create or close
+   * the dialog; the answer links to the new todo for the app that sent it.
+   */
+  async function receiveIncoming(content: MindooDBAppIncomingContent): Promise<MindooDBAppIncomingResult> {
+    if (content.acceptId !== INCOMING_TEXT_ACCEPT_ID && content.acceptId !== INCOMING_FILES_ACCEPT_ID) {
+      return { status: "rejected" };
+    }
+    if (isTimeTravelActive.value) {
+      return { status: "rejected", message: t("timeTravelReadOnly") };
+    }
+    if (!todos.canCreateAny.value) {
+      return { status: "rejected", message: t("createNotAllowed") };
+    }
+    if (todos.dialogVisible.value && !todos.incomingTodo.value) {
+      // Never replace a todo the person is editing.
+      return { status: "rejected", message: t("incomingBusy") };
+    }
+    const prefill = await incomingTodoPrefill(content);
+    if (!prefill) {
+      return { status: "rejected", message: t("incomingEmpty") };
+    }
+    const subject = prefill.subject
+      || (prefill.files.length === 1 ? prefill.files[0].name : tn("incomingFilesSubject", prefill.files.length));
+    const created = await todos.startIncomingTodo({ ...prefill, subject });
+    if (!created) {
+      return { status: "rejected", message: t("incomingCancelled") };
+    }
+    const sentence = prefill.fromLabel
+      ? t("incomingCreatedFrom", { subject: created.subject, app: prefill.fromLabel })
+      : t("incomingCreated", { subject: created.subject });
+    const notes = [
+      ...(created.failedFiles ? [t("incomingAttachFailed")] : []),
+      ...(prefill.skipped ? [tn("incomingSkipped", prefill.skipped)] : []),
+    ];
+    const message = [sentence, ...notes].join(" ");
+    const current = session.value;
+    const link = current && canLinkDocuments(current)
+      ? await current.links.create({ databaseId: created.databaseId, docId: created.id, title: created.subject }).catch(() => null)
+      : null;
+    return {
+      status: notes.length ? "partial" : "accepted",
+      message,
+      reply: [
+        ...(link?.url ? [{ type: "text/uri-list", data: link.url }] : []),
+        { type: "text/plain", data: message },
+      ],
+    };
+  }
+
   function teardownSubscriptions() {
     stopActions?.();
     stopActions = null;
+    stopIncoming?.();
+    stopIncoming = null;
     stopLinks?.();
     stopLinks = null;
     stopThemeSync?.();
@@ -238,6 +300,11 @@ export function useTodoManagerApp() {
       // Listen once the board is loaded; a run that started the app waits in Haven until then.
       stopActions?.();
       stopActions = nextSession.actions?.onInvoked((run) => runAction(run)) ?? null;
+      // Content sent to the app also waits in Haven until the board is loaded.
+      stopIncoming?.();
+      stopIncoming = typeof nextSession.onIncomingContent === "function"
+        ? nextSession.onIncomingContent((content) => receiveIncoming(content))
+        : null;
     } catch (connectError) {
       applyAppTheme();
       error.value = readErrorMessage(

@@ -62,6 +62,44 @@
       }
     }
   ],
+  "accepts": [
+    {
+      "id": "new-todo",
+      "label": {
+        "en": "New todo",
+        "de": "Neue Aufgabe",
+        "es": "Nueva tarea",
+        "fr": "Nouvelle tâche",
+        "it": "Nuova attività",
+        "nb": "Ny oppgave",
+        "nl": "Nieuwe taak",
+        "pl": "Nowe zadanie"
+      },
+      "types": [
+        "text/plain",
+        "text/uri-list"
+      ],
+      "multiple": false
+    },
+    {
+      "id": "new-todo-attachments",
+      "label": {
+        "en": "New todo with attachment",
+        "de": "Neue Aufgabe mit Anhang",
+        "es": "Nueva tarea con adjunto",
+        "fr": "Nouvelle tâche avec pièce jointe",
+        "it": "Nuova attività con allegato",
+        "nb": "Ny oppgave med vedlegg",
+        "nl": "Nieuwe taak met bijlage",
+        "pl": "Nowe zadanie z załącznikiem"
+      },
+      "types": [
+        "*/*"
+      ],
+      "multiple": true,
+      "maxBytes": 52428800
+    }
+  ],
   "activity": {
     "subjects": [
       {

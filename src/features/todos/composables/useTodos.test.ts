@@ -526,6 +526,87 @@ describe("useTodos", () => {
     unmount();
   });
 
+  it("prefills the New todo dialog with incoming content and attaches its files on create", async () => {
+    const items: Array<Record<string, unknown>> = [];
+    const database = createDatabaseStub(items);
+    database.documents.create.mockImplementation(async ({ set }: { set: Record<string, unknown> }) => {
+      items.push({ id: "todo-new", data: set });
+      return { id: "todo-new" };
+    });
+    const written: string[] = [];
+    const attachments = {
+      openWriteStream: vi.fn(async (_docId: string, name: string) => ({
+        write: vi.fn(async () => undefined),
+        close: vi.fn(async () => {
+          written.push(name);
+        }),
+        abort: vi.fn(async () => undefined),
+      })),
+    };
+    const { result, unmount } = withSetup(() => useTodos({
+      selectedDatabaseIds: ref(["main"]),
+      databases: ref([
+        { id: "main", title: "Main", capabilities: ["read", "create", "update", "delete", "attachments"] },
+      ] as any),
+      preferredDatabaseId: computed(() => "main"),
+      getDatabase: vi.fn(async () => ({ ...database, attachments }) as any),
+      loading: ref(false),
+      busyAction: ref<string | null>(null),
+      error: ref<string | null>(null),
+      setSuccess: vi.fn(),
+    }));
+
+    const pending = result.startIncomingTodo({
+      subject: "Angebot.pdf",
+      description: "https://haven.example/open/mail",
+      files: [new File(["pdf"], "Angebot.pdf", { type: "application/pdf" })],
+      origin: { app: "mindoodb-app-mail", id: "mails/m_1", label: "Angebot" },
+      fromLabel: "Mindoo Mail",
+    });
+    expect(result.dialogVisible.value).toBe(true);
+    expect(result.dialogMode.value).toBe("create");
+    expect(result.draft.value.subject).toBe("Angebot.pdf");
+    expect(result.incomingTodo.value?.fromLabel).toBe("Mindoo Mail");
+
+    result.setDraft("quadrant", 2);
+    await result.saveDialogTodo();
+
+    await expect(pending).resolves.toEqual({ databaseId: "main", id: "todo-new", subject: "Angebot.pdf", failedFiles: 0 });
+    const stored = database.documents.create.mock.calls[0]![0].set as Record<string, unknown>;
+    expect(stored).toMatchObject({
+      subject: "Angebot.pdf",
+      quadrant: 2,
+      originApp: { value: "mindoodb-app-mail" },
+      originId: { value: "mails/m_1" },
+    });
+    expect(written).toEqual(["Angebot.pdf"]);
+    expect(result.incomingTodo.value).toBeNull();
+    expect(result.dialogVisible.value).toBe(false);
+
+    unmount();
+  });
+
+  it("declines incoming content when the dialog is closed without creating", async () => {
+    const database = createDatabaseStub([]);
+    const { result, unmount } = withSetup(() => useTodos({
+      selectedDatabaseIds: ref(["main"]),
+      databases: ref([{ id: "main", title: "Main", capabilities: ["read", "create"] }] as any),
+      preferredDatabaseId: computed(() => "main"),
+      getDatabase: vi.fn(async () => database as any),
+      loading: ref(false),
+      busyAction: ref<string | null>(null),
+      error: ref<string | null>(null),
+      setSuccess: vi.fn(),
+    }));
+
+    const pending = result.startIncomingTodo({ subject: "Call back", description: "", files: [], origin: null, fromLabel: null });
+    result.dialogVisible.value = false;
+
+    await expect(pending).resolves.toBeNull();
+    expect(database.documents.create).not.toHaveBeenCalled();
+    unmount();
+  });
+
   it("does not open the create dialog while time travel mode is active", () => {
     const timeTravelActive = ref(true);
     const { result, unmount } = withSetup(() => useTodos({
