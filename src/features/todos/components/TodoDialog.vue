@@ -191,6 +191,7 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
   <Dialog
     v-model:visible="props.app.dialogVisible.value"
     modal
+    class="todo-dialog"
     :header="
       props.app.dialogMode.value === 'create'
         ? t('dialogCreateTitle')
@@ -738,7 +739,7 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
   display: grid;
   gap: 0.4rem;
   padding: 0.7rem 0.85rem;
-  border-radius: 0.75rem;
+  border-radius: var(--flat-radius-md);
   border: 1px solid color-mix(in srgb, rgb(var(--primary-rgb)) 35%, transparent);
   background: color-mix(in srgb, rgb(var(--primary-rgb)) 10%, transparent);
 }
@@ -875,7 +876,7 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
   gap: 0.85rem;
   padding: 0.85rem 0.9rem;
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--flat-radius-md);
   background: rgb(255 255 255 / 0.03);
 }
 
@@ -927,7 +928,7 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
 
 /* Pinned: a filled button, so the state shows on the control itself. */
 .attachment-item__pin--active {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--p-primary-color, #5298f7) 30%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--p-primary-color, #5298f7) 30%, transparent);
 }
 
 .attachments-panel__remote-hint {
@@ -959,7 +960,7 @@ async function copyInfoValue(value: string, labelKey: MessageKey) {
   min-height: 2.5rem;
   padding: 0.55rem 0.9rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--flat-radius-sm);
   background: rgb(255 255 255 / 0.03);
   cursor: pointer;
 }
