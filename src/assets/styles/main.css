@@ -1,3 +1,5 @@
+@import "./fonts.css";
+
 :root {
   color-scheme: dark;
   --bg: #0b1020;
@@ -266,4 +268,53 @@ html.todo-dragging,
 html.todo-dragging * {
   -webkit-user-select: none;
   user-select: none;
+}
+
+/*
+ * The todo dialog in Vega's flat style: Figtree, radii of 0–4px, no shadows.
+ * PrimeVue resolves its component tokens on :root, so the component variables
+ * are overridden here rather than the primitive `--p-border-radius-*` scale.
+ * The dialog is teleported to <body>, so this has to be global CSS.
+ */
+:root {
+  --font-flat: Figtree, Inter, ui-sans-serif, system-ui, sans-serif;
+  --flat-radius-lg: 4px;
+  --flat-radius-md: 3px;
+  --flat-radius-sm: 2px;
+}
+
+.p-dialog.todo-dialog {
+  --p-dialog-border-radius: var(--flat-radius-lg);
+  --p-dialog-shadow: none;
+  --p-button-border-radius: var(--flat-radius-sm);
+  --p-button-rounded-border-radius: var(--flat-radius-sm);
+  --p-button-raised-shadow: none;
+  --p-form-field-border-radius: var(--flat-radius-sm);
+  --p-form-field-shadow: none;
+  --p-checkbox-border-radius: var(--flat-radius-sm);
+  --p-checkbox-shadow: none;
+  --p-tabs-nav-button-shadow: none;
+  font-family: var(--font-flat);
+}
+
+.todo-dialog .p-dialog-title,
+.todo-dialog .p-tab,
+.todo-dialog .p-button {
+  font-family: inherit;
+}
+
+.todo-dialog .native-input,
+.todo-dialog .native-textarea,
+.todo-dialog .native-select {
+  border-radius: var(--flat-radius-sm);
+}
+
+.todo-dialog .glass-card {
+  border-radius: var(--flat-radius-lg);
+  box-shadow: none;
+}
+
+/* PrimeVue hardcodes 50% for round icon buttons, e.g. the dialog's close button. */
+.todo-dialog .p-button-icon-only.p-button-rounded {
+  border-radius: var(--flat-radius-sm);
 }
