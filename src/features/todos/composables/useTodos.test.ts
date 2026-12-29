@@ -637,4 +637,48 @@ describe("useTodos", () => {
 
     unmount();
   });
+
+  it("follows changes the user takes back in Haven", async () => {
+    const row = (id: string, subject: string) => ({
+      id,
+      data: { subject, description: "", quadrant: 2, completed: false, createdAt: "2026-04-20T00:00:00.000Z", updatedAt: "2026-04-21T00:00:00.000Z" },
+      updatedAt: "2026-04-21T00:00:00.000Z",
+    });
+    const items = [row("todo-1", "Agent's subject"), row("todo-2", "Agent's todo")];
+    const database = {
+      ...createDatabaseStub(items),
+    };
+    (database.documents as any).get = vi.fn(async (id: string) => items.find((item) => item.id === id) ?? null);
+    const { result, unmount } = withSetup(() => useTodos({
+      selectedDatabaseIds: ref(["main"]),
+      databases: ref([{ id: "main", title: "Main", capabilities: ["read", "create", "update", "delete"] }] as any),
+      preferredDatabaseId: computed(() => "main"),
+      getDatabase: vi.fn(async () => database as any),
+      loading: ref(false),
+      busyAction: ref<string | null>(null),
+      error: ref<string | null>(null),
+      setSuccess: vi.fn(),
+    }));
+    await result.refreshTodos();
+    const keyOf = (id: string) => result.todos.value.find((todo) => todo.id === id)!.selectionKey;
+
+    // Restored: the stored subject shows again, the typed description stays.
+    await result.moveTodos([keyOf("todo-1")], 1);
+    expect(result.todoUndo.canUndo.value).toBe(true);
+    await result.openTodo(keyOf("todo-1"));
+    result.setDraft("description", "My words");
+    items[0] = row("todo-1", "Subject from before");
+    await result.followReverted("main", new Map([["todo-1", "restored"]]));
+    expect(result.dialogVisible.value).toBe(true);
+    expect(result.draft.value).toMatchObject({ subject: "Subject from before", description: "My words" });
+    expect(result.todoUndo.canUndo.value).toBe(false);
+
+    // Removed: its dialog closes and it leaves the board.
+    await result.openTodo(keyOf("todo-2"));
+    items.pop();
+    await result.followReverted("main", new Map([["todo-2", "removed"]]));
+    expect(result.dialogVisible.value).toBe(false);
+    expect(result.todos.value.map((todo) => todo.id)).toEqual(["todo-1"]);
+    unmount();
+  });
 });
