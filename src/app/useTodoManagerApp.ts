@@ -24,6 +24,7 @@ import {
   incomingTodoPrefill,
 } from "@/features/incoming/incomingTodo";
 import { formatDateTime, setLocale, t, tn } from "@/lib/i18n";
+import { onDocumentsReverted } from "@/lib/revertedDocuments";
 import { applyAppTheme, normalizeAppTheme } from "@/lib/theme";
 
 
@@ -59,6 +60,7 @@ export function useTodoManagerApp() {
 
   let stopActions: (() => void) | null = null;
   let stopIncoming: (() => void) | null = null;
+  let stopReverted: (() => void) | null = null;
   let stopViewportSync: (() => void) | null = null;
   let stopUiPreferencesSync: (() => void) | null = null;
   let stopLocaleSync: (() => void) | null = null;
@@ -225,6 +227,8 @@ export function useTodoManagerApp() {
     stopActions = null;
     stopIncoming?.();
     stopIncoming = null;
+    stopReverted?.();
+    stopReverted = null;
     stopLinks?.();
     stopLinks = null;
     stopThemeSync?.();
@@ -278,6 +282,11 @@ export function useTodoManagerApp() {
       const context = await nextSession.getLaunchContext();
 
       session.value = nextSession;
+      // Right after connecting: without a listener Haven reloads the window instead.
+      stopReverted?.();
+      stopReverted = onDocumentsReverted(nextSession, (databaseId, outcomes) => {
+        void todos.followReverted(databaseId, outcomes).catch(() => undefined);
+      });
       launchContext.value = context;
       databases.value = context.databases;
       openedDatabasesById.value = {};

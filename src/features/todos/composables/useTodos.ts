@@ -36,6 +36,7 @@ import {
   type TodoSortMode,
 } from "./todoTypes";
 import { listTodos, type TodoListing } from "./listTodos";
+import { withoutTakenBack, type RevertedOutcomes } from "@/lib/revertedDocuments";
 
 /** How soon the board lists again while a summary buffer is being built. */
 const SUMMARY_RELIST_MS = 2000;
@@ -617,6 +618,38 @@ export function useTodos(options: UseTodosOptions) {
     dialogVisible.value = true;
   }
 
+  function draftOf(todo: TodoItem): TodoDraft {
+    return {
+      subject: todo.subject,
+      assignedTo: todo.assignedTo,
+      description: todo.description,
+      quadrant: todo.quadrant,
+      dueAt: todo.dueAt,
+      startAt: todo.startAt,
+      completed: todo.completed,
+    };
+  }
+  /** What the dialog was filled with, to tell what the person changed since. */
+  let openedDraft: TodoDraft | null = null;
+
+  /**
+   * The person took back changes to these todos in Haven: the dialog of a removed
+   * todo closes, that of a restored one shows it as it was and keeps what they typed.
+   */
+  async function followReverted(databaseId: string, outcomes: RevertedOutcomes) {
+    todoUndo.forget(databaseId, new Set(outcomes.keys()));
+    const openKey = dialogVisible.value && dialogMode.value === "edit" ? dialogTodoId.value : null;
+    const opened = openKey ? findTodoBySelectionKey(openKey) : null;
+    const outcome = opened?.databaseId === databaseId ? outcomes.get(opened.id) : undefined;
+    if (outcome === "removed") closeDialog();
+    await listAllTodos();
+    if (outcome !== "restored" || !openKey) return;
+    const typed = draft.value;
+    const before = openedDraft ?? typed;
+    await openTodo(openKey);
+    draft.value = withoutTakenBack(typed, before, draft.value);
+  }
+
   async function openTodo(todoKey: string) {
     const existingTodo = todos.value.find(
       (entry) => entry.selectionKey === todoKey,
@@ -641,15 +674,8 @@ export function useTodos(options: UseTodosOptions) {
     dialogMode.value = "edit";
     dialogTodoId.value = todo.selectionKey;
     draftDatabaseId.value = todo.databaseId;
-    draft.value = {
-      subject: todo.subject,
-      assignedTo: todo.assignedTo,
-      description: todo.description,
-      quadrant: todo.quadrant,
-      dueAt: todo.dueAt,
-      startAt: todo.startAt,
-      completed: todo.completed,
-    };
+    draft.value = draftOf(todo);
+    openedDraft = draftOf(todo);
     dialogAttachments.value = [...todo.attachments];
     dialogVisible.value = true;
   }
@@ -1590,6 +1616,7 @@ export function useTodos(options: UseTodosOptions) {
     setDraft,
     formatAttachmentSize,
     refreshTodos,
+    followReverted,
     saveDialogTodo,
     deleteTodos,
     deleteSelectedTodos,

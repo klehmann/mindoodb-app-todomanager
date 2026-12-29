@@ -149,7 +149,14 @@ export function createTodoUndo(options: {
     return await applySteps(targets, "redo");
   }
 
-  return { steps, canUndo, canRedo, record, undo, redo };
+  /** Changes to these todos were taken back in Haven: their steps no longer apply. */
+  function forget(databaseId: string, todoIds: ReadonlySet<string>) {
+    steps.value = steps.value.filter(
+      (step) => !step.changes.some((change) => change.databaseId === databaseId && todoIds.has(change.todoId)),
+    );
+  }
+
+  return { steps, canUndo, canRedo, record, undo, redo, forget };
 }
 
 export type TodoUndo = ReturnType<typeof createTodoUndo>;
