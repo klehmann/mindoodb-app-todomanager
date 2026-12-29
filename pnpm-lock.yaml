@@ -17,8 +17,8 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
       mindoodb-app-sdk:
-        specifier: ^0.3.2
-        version: 0.3.2(@automerge/automerge@3.4.1)(mindoodb@0.3.2)
+        specifier: ^0.5.6
+        version: 0.5.6(@automerge/automerge@3.4.1)
       mindoodb-view-language:
         specifier: ^0.0.18
         version: 0.0.18
@@ -2234,13 +2234,13 @@ packages:
   mdn-data@2.27.1:
     resolution: {integrity: sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ==}
 
-  mindoodb-app-sdk@0.3.2:
-    resolution: {integrity: sha512-OOhsmXNkvDYpCxhYu+6x4whyj/pclOo9xD9OhOl32CPL/NXJpDVufUBeBg+gBygVPD1+OeZfPUkFS04wiEmydw==}
+  mindoodb-app-sdk@0.5.6:
+    resolution: {integrity: sha512-3JhWCkxpPckLrarszHayLc6dMW1MvSzIYnpjsPsl/9Ia1pnFIZbbHr1p0xENqpXaf3G0IPFYtzGSowl1KqXwZg==}
     engines: {node: '>=22.13.0'}
     hasBin: true
     peerDependencies:
       '@automerge/automerge': ^3.3.2
-      mindoodb: '>=0.3.0'
+      mindoodb: '>=0.4.4'
     peerDependenciesMeta:
       '@automerge/automerge':
         optional: true
@@ -5150,12 +5150,11 @@ snapshots:
 
   mdn-data@2.27.1: {}
 
-  mindoodb-app-sdk@0.3.2(@automerge/automerge@3.4.1)(mindoodb@0.3.2):
+  mindoodb-app-sdk@0.5.6(@automerge/automerge@3.4.1):
     dependencies:
       mindoodb-view-language: 0.0.18
     optionalDependencies:
       '@automerge/automerge': 3.4.1
-      mindoodb: 0.3.2
     transitivePeerDependencies:
       - '@number0/iroh'
       - expo-standard-web-crypto
