@@ -106,9 +106,10 @@ function substringMatch(todo: TodoItem, query: string, match: "all" | "any") {
 }
 
 function isFulltextUnavailable(error: unknown) {
-  const code = (error as { code?: string } | null)?.code;
+  // Haven's bridge puts its code into the name of the error.
+  const { code, name } = (error ?? {}) as { code?: string; name?: string };
   const message = error instanceof Error ? error.message : "";
-  return code === "fulltext-not-enabled" || message.includes("fulltext-not-enabled");
+  return code === "fulltext-not-enabled" || name === "fulltext-not-enabled" || message.includes("fulltext-not-enabled");
 }
 
 /**

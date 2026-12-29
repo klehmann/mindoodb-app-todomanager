@@ -92,6 +92,8 @@ const TODO_SEARCH_FIELDS = ["subject", "assignedTo", "description"];
 function isFulltextNotEnabledError(error: unknown) {
   return (
     (error as { code?: string } | null)?.code === "fulltext-not-enabled" ||
+    // Haven's bridge puts its code into the name of the error.
+    (error instanceof Error && error.name === "fulltext-not-enabled") ||
     (error instanceof Error && error.message.includes("fulltext-not-enabled"))
   );
 }

@@ -33,7 +33,7 @@ function createMemoryDatabase(seed: Array<{ id: string; data: Record<string, unk
       // stand-in for the index: word prefixes, score = matched words.
       query: vi.fn(async (options: { filter?: any; text?: { query: string; combineWith?: string } }) => {
         if (options.text && !fulltext.enabled) {
-          throw Object.assign(new Error("fulltext-not-enabled"), { code: "fulltext-not-enabled" });
+          throw Object.assign(new Error("Query has a text clause, but full-text indexing is not enabled for this database"), { name: "fulltext-not-enabled" });
         }
         const rows = [...docs.entries()]
           .filter(([, doc]) => !doc.deleted)
