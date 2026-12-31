@@ -69,33 +69,63 @@ export function createTodoUndo(options: {
     return step;
   }
 
-  async function writeState(change: TodoChange, target: TodoSnapshot | null, current: TodoSnapshot | null) {
-    const database = await options.getDatabase(change.databaseId);
+  type Move = { databaseId: string; todoId: string; current: TodoSnapshot | null; target: TodoSnapshot | null };
+
+  /** Takes the todos of one database to their target state, in few writes. */
+  async function writeStates(databaseId: string, moves: Move[]) {
+    const database = await options.getDatabase(databaseId);
     if (!database) {
       throw new Error(t("undoDatabaseMissing"));
     }
-    if (target === null) {
-      await database.documents.delete(change.todoId);
-      return;
+    const gone = moves.filter((move) => !move.target).map((move) => move.todoId);
+    if (gone.length) {
+      await database.documents.deleteMany(gone);
     }
-    if (current === null) {
-      await database.documents.undelete(change.todoId);
+    const back = moves.filter((move) => move.target && !move.current).map((move) => move.todoId);
+    if (back.length) {
+      await database.documents.undeleteMany(back);
     }
-    await database.documents.update(change.todoId, {
-      set: toStoredTodoFields({ ...target, updatedAt: new Date().toISOString() }),
-    });
+    const updatedAt = new Date().toISOString();
+    const updates = moves.flatMap(({ todoId, target }) =>
+      target ? [{ docId: todoId, patch: { set: toStoredTodoFields({ ...target, updatedAt }) } }] : [],
+    );
+    if (updates.length) {
+      await database.documents.updateMany(updates);
+    }
+  }
+
+  async function writeAll(moves: Move[]) {
+    // One write per database, in parts so that a second change of the same todo builds on the first.
+    let part: Move[] = [];
+    const write = async () => {
+      for (const databaseId of new Set(part.map((move) => move.databaseId))) {
+        await writeStates(databaseId, part.filter((move) => move.databaseId === databaseId));
+      }
+      part = [];
+    };
+    const seen = new Set<string>();
+    for (const move of moves) {
+      const key = `${move.databaseId}\n${move.todoId}`;
+      if (seen.has(key)) {
+        await write();
+        seen.clear();
+      }
+      seen.add(key);
+      part.push(move);
+    }
+    await write();
   }
 
   async function applySteps(targets: TodoUndoStep[], direction: "undo" | "redo") {
     for (const step of targets) {
       const changes = direction === "undo" ? [...step.changes].reverse() : step.changes;
-      for (const change of changes) {
-        if (direction === "undo") {
-          await writeState(change, change.before, change.after);
-        } else {
-          await writeState(change, change.after, change.before);
-        }
-      }
+      await writeAll(
+        changes.map(({ databaseId, todoId, before, after }) =>
+          direction === "undo"
+            ? { databaseId, todoId, current: after, target: before }
+            : { databaseId, todoId, current: before, target: after },
+        ),
+      );
       steps.value = steps.value.map((entry) =>
         entry.id === step.id ? { ...entry, undone: direction === "undo" } : entry,
       );
