@@ -76,6 +76,10 @@ function createMemoryDatabase(seed: Array<{ id: string; data: Record<string, unk
         docs.get(id)!.deleted = true;
         return { ok: true };
       }),
+      deleteMany: vi.fn(async (ids: string[]) => {
+        for (const id of ids) docs.get(id)!.deleted = true;
+        return { ok: true as const };
+      }),
       undelete: vi.fn(async (id: string) => {
         docs.get(id)!.deleted = false;
         return { ok: true };
