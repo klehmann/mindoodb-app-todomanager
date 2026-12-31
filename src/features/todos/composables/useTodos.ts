@@ -1276,17 +1276,17 @@ export function useTodos(options: UseTodosOptions) {
     for (const todo of list) {
       requireCapability(todo.databaseId, "delete", t("deleteNotAllowed"));
     }
-    const changes: TodoChange[] = [];
-    for (const todo of list) {
-      const database = await requireDatabase(todo.databaseId);
-      await database.documents.delete(todo.id);
-      changes.push({
-        databaseId: todo.databaseId,
-        todoId: todo.id,
-        subject: todo.subject,
-        before: snapshotTodo(todo),
-        after: null,
-      });
+    const changes: TodoChange[] = list.map((todo) => ({
+      databaseId: todo.databaseId,
+      todoId: todo.id,
+      subject: todo.subject,
+      before: snapshotTodo(todo),
+      after: null,
+    }));
+    // One write per database instead of one per todo.
+    for (const databaseId of new Set(list.map((todo) => todo.databaseId))) {
+      const database = await requireDatabase(databaseId);
+      await database.documents.deleteMany(list.filter((todo) => todo.databaseId === databaseId).map((todo) => todo.id));
     }
     const step = todoUndo.record(label, changes, byAgent);
     await listAllTodos();

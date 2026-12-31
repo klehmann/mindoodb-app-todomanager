@@ -12,6 +12,7 @@ function createDatabaseStub(items: Array<Record<string, unknown>>) {
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({ ok: true }),
       delete: vi.fn().mockResolvedValue({ ok: true }),
+      deleteMany: vi.fn().mockResolvedValue({ ok: true }),
       // Simulates the host full-text query with a substring match over the
       // indexed todo fields.
       query: vi.fn(
@@ -398,8 +399,8 @@ describe("useTodos", () => {
     expect(secondaryDatabase.documents.update).toHaveBeenCalledTimes(1);
 
     await result.deleteSelectedTodos();
-    expect(mainDatabase.documents.delete).toHaveBeenCalledTimes(1);
-    expect(secondaryDatabase.documents.delete).toHaveBeenCalledTimes(1);
+    expect(mainDatabase.documents.deleteMany).toHaveBeenCalledTimes(1);
+    expect(secondaryDatabase.documents.deleteMany).toHaveBeenCalledTimes(1);
     expect(setSuccess).toHaveBeenCalled();
 
     unmount();
@@ -500,6 +501,7 @@ describe("useTodos", () => {
         create: vi.fn(),
         update: vi.fn().mockResolvedValue({ ok: true }),
         delete: vi.fn().mockResolvedValue({ ok: true }),
+      deleteMany: vi.fn().mockResolvedValue({ ok: true }),
       },
       attachments: {
         list: vi.fn().mockResolvedValue([]),
