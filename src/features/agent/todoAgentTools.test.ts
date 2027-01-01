@@ -80,9 +80,16 @@ function createMemoryDatabase(seed: Array<{ id: string; data: Record<string, unk
         for (const id of ids) docs.get(id)!.deleted = true;
         return { ok: true as const };
       }),
-      undelete: vi.fn(async (id: string) => {
-        docs.get(id)!.deleted = false;
-        return { ok: true };
+      undeleteMany: vi.fn(async (ids: string[]) => {
+        for (const id of ids) docs.get(id)!.deleted = false;
+        return { changed: ids, skipped: [] };
+      }),
+      updateMany: vi.fn(async (updates: { docId: string; patch: { set: Record<string, unknown> } }[]) => {
+        for (const { docId, patch } of updates) {
+          const doc = docs.get(docId)!;
+          doc.data = { ...doc.data, ...readBack(patch.set) };
+        }
+        return { changed: updates.map((update) => update.docId), skipped: [] };
       }),
     },
   };
@@ -226,7 +233,7 @@ describe("todo agent tools", () => {
     await call("undo", { stepId: moved.undoStepId });
     const back = await call("list");
     expect(back.todos.map((todo: any) => [todo.todoId, todo.quadrant])).toEqual([["a", 1]]);
-    expect(database.documents.undelete).toHaveBeenCalledWith("a");
+    expect(database.documents.undeleteMany).toHaveBeenCalledWith(["a"]);
 
     await call("redo", { stepId: deleted.undoStepId });
     expect((await call("list")).total).toBe(0);
